@@ -1,5 +1,5 @@
 # CityBuilder
 
-todo list:
-<br>water,electricty,sewage demand / usage
-<br>nerf factories,offices and shops
+### TODO List:
+<br> - water,electricty,sewage demand / usage
+<br> - nerf factories,offices and shops
