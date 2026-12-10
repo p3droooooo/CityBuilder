@@ -132,10 +132,13 @@ class population:
        
         for y in range(toolbar_row, row):
             for x in range(col):
-                if grid[y][x] == 1:
+                if grid[y][x] == 1 or grid[y][x] == 15:
                     if electricity.connected[y][x] and water.connected[y][x] and sewage.connected[y][x]:
                         if self.residents[y][x] == 0:
-                            self.residents[y][x] = random.randint(2, 6)
+                            if grid[y][x] == 1:
+                                self.residents[y][x] = random.randint(2, 6)
+                            elif grid[y][x] == 15:
+                                self.residents[y][x] = random.randint(15, 50)
                         self.people += self.residents[y][x]
                     else:
                         self.residents[y][x] = 0
@@ -207,7 +210,7 @@ class happiness:
         houses = 0
         for y in range(toolbar_row, row):
             for x in range(col):
-                if grid[y][x] != 1 or gpopulation.residents[y][x] == 0:
+                if (grid[y][x] != 1 and grid[y][x] != 15)or gpopulation.residents[y][x] == 0:
                     self.residentsvalue[y][x] = 0
                     continue
                 value = self.basevalue
@@ -271,7 +274,7 @@ class economy:
             self.buildingworkers[(x, y)] = workers
             if workplace == 2:
                 income = workers * shopincome
-            elif workplace == 3:
+            elif workplace == 3 or workplace == 16:
                 income =  workers * factoryincome
             else:
                 income = 0
@@ -281,8 +284,9 @@ class economy:
         self.income = buildingincome + taxincome
         shops = sum(grid[y].count(2)  for y in range(toolbar_row, row))
         factories = sum(grid[y].count(3)  for y in range(toolbar_row, row))
+        offices = sum(grid[y].count(16)  for y in range(toolbar_row, row))
         parks = sum(grid[y].count(14)  for y in range(toolbar_row, row))
-        self.expense = (shops*shopexpense)+(factories*factoryexpense)+(parks*parkmaintnance)+(self.employed*salary)
+        self.expense = (shops*shopexpense)+(factories*factoryexpense)+(parks*parkmaintnance)+(self.employed*salary)+(offices*factoryexpense)
         self.balance = self.income - self.expense
 
 pygame.init()
@@ -297,7 +301,7 @@ quitbutton = pygame.Rect(0, 0, 250, 90)
 startbutton = pygame.Rect(0, 0, 250, 90)
 continuebutton = pygame.Rect(0,0,250,90)
 font = pygame.font.Font(None, 50)
-statsfont = pygame.font.Font(None,20)
+statsfont = pygame.font.Font(None,25)
 emoji_font = pygame.font.Font("NotoEmoji-Regular.ttf", 20)
 
 tilesize = 30
@@ -342,7 +346,9 @@ buildings = {
     11: "🚽",
     12: "♻️",
     13: "💾",
-    14: "🌳"
+    14: "🌳",
+    15: "🏙️",
+    16: "🏢"
 }
 building_colors = {
     1: "green",
@@ -358,7 +364,9 @@ building_colors = {
     11: "brown",
     12:"brown",
     13:"gray",
-    14:"darkgreen"
+    14:"darkgreen",
+    15:"forestgreen",
+    16:"purple"
 }
 
 money = 10000
@@ -378,14 +386,17 @@ building_costs = {
     11: 500,  
     12: 1000,
     13: 0,
-    14: 300   
+    14: 300,
+    15: 3000,
+    16: 2500   
 }
 building_jobs = {
     2:4,
     3:20,
     5:10,
     6:10,
-    7:10
+    7:10,
+    16:25
 }
 
 shopincome = 10
@@ -397,19 +408,21 @@ tax = 1
 economy_timer = 0
 parkmaintnance = 2
 
-grid[1][1]=1
-grid[1][3]=2
-grid[1][5]=3
-grid[1][7]=5
-grid[1][9]=6
-grid[1][11]=7
-grid[1][13]=8
-grid[1][15]=9
-grid[1][17]=10
-grid[1][19]=11
-grid[1][21]=12
-grid[1][25]=4
-grid[1][23]=14
+grid[1][1]=8
+grid[1][3]=9
+grid[1][5]=10
+grid[1][7]=11
+grid[1][9]=1
+grid[1][11]=15
+grid[1][13]=2
+grid[1][15]=3
+grid[1][17]=16
+grid[1][19]=5
+grid[1][21]=6
+grid[1][23]=7
+grid[1][25]=12
+grid[1][27]=14
+grid[1][29]=4
 grid[1][62]=13
 
 electricity = infrastructure(9, "yellow")
@@ -419,6 +432,18 @@ gpopulation = population()
 gpollution = pollution()
 ghappiness = happiness()
 geconomy = economy()
+
+def pollutionhaze():
+    haze = pygame.Surface((tilesize,tilesize),pygame.SRCALPHA)
+
+    for y in range(toolbar_row, row):
+        for x in range(col):
+            value = gpollution.pollutionvalue[y][x]
+            if value <= 1:
+                continue
+            alpha = min(180, int(value * 5))
+            haze.fill((255, 165, 0, alpha))
+            screen.blit(haze,(x*tilesize,y*tilesize))
 
 def update_city():
     electricity.update()
@@ -443,42 +468,43 @@ async def main():
                     elif startbutton.collidepoint(pygame.mouse.get_pos()):
                         menu = False
                         game = True
+                        update_city()
                     elif continuebutton.collidepoint(pygame.mouse.get_pos()):
                         asyncio.create_task(load_game())
-                if game:
-                    mouse_x, mouse_y = event.pos
-                    tile_x = mouse_x // tilesize
-                    tile_y = mouse_y // tilesize
-                    if tile_y >= toolbar_row:
-                        if build != 0:
-                            current = grid[tile_y][tile_x]
-                            if build == 4:
-                                if current != 0:
-                                    money += building_costs[current]//2
-                                    grid[tile_y][tile_x] = 0
-                            elif building_costs[build] > 0:
-                                if current == 0:
-                                    if money >= building_costs[build]:
-                                        money -= building_costs[build]
-                                        grid[tile_y][tile_x] = build
-                                else:
-                                    refund = building_costs[current] // 2
-                                    if money + refund >= building_costs[build]:
-                                        money += refund
-                                        money -= building_costs[build]
-                                        grid[tile_y][tile_x] = build
-                            update_city()
-                    else:
-                        if grid[tile_y][tile_x] != 0 and grid[tile_y][tile_x] != 13:
-                            build = grid[tile_y][tile_x]
-                        elif grid[tile_y][tile_x] == 13:
-                            asyncio.create_task(save())
         if pygame.mouse.get_pressed()[0]:
             color = "gray"
         else:
             color = "darkgray"
         screen.fill("white")
 
+        if game and pygame.mouse.get_pressed()[0]:
+            mouse_x, mouse_y = pygame.mouse.get_pos()
+            tile_x = mouse_x // tilesize
+            tile_y = mouse_y // tilesize
+            if tile_y >= toolbar_row:
+                if build != 0:
+                    current = grid[tile_y][tile_x]
+                    if build == 4:
+                        if current != 0:
+                            money += building_costs[current]//2
+                            grid[tile_y][tile_x] = 0
+                    elif building_costs[build] > 0:
+                        if current == 0:
+                            if money >= building_costs[build]:
+                                money -= building_costs[build]
+                                grid[tile_y][tile_x] = build
+                        elif current != build:
+                            refund = building_costs[current] // 2
+                            if money + refund >= building_costs[build]:
+                                money += refund
+                                money -= building_costs[build]
+                                grid[tile_y][tile_x] = build
+                update_city()
+            else:
+                if grid[tile_y][tile_x] != 0 and grid[tile_y][tile_x] != 13:
+                    build = grid[tile_y][tile_x]
+                elif grid[tile_y][tile_x] == 13:
+                    asyncio.create_task(save())
 
         mouse_x, mouse_y = pygame.mouse.get_pos()
         player_pos.x = mouse_x
@@ -509,6 +535,7 @@ async def main():
         elif game:
             screen.fill("lightgreen")
             pygame.draw.rect(screen, "white", (0, 0, screen.get_width(), toolbar_height))
+            pollutionhaze()
             for i in range(row):
                 for j in range(col):
                     rect = pygame.Rect(j * tilesize,i * tilesize,tilesize,tilesize)
@@ -517,6 +544,9 @@ async def main():
                             tcolor = building_colors[grid[i][j]]
                             pygame.draw.rect(screen, tcolor, rect)
                             pygame.draw.rect(screen, "black", rect, 1)
+                            if grid[i][j] != 4 and grid[i][j] != 13:
+                                costtext = statsfont.render(f"{building_costs[grid[i][j]]}", True, "black")
+                                screen.blit(costtext, costtext.get_rect(center=(rect.centerx, rect.centery + tilesize)))
                     else:
                         if grid[i][j] != 0: 
                             gcolor = building_colors[grid[i][j]]
@@ -529,7 +559,7 @@ async def main():
             screen.blit(ptext, (screen.get_width() - 650, 30))
             mtext = statsfont.render(f"Pieniądze: {int(money)}zł",True, "black")
             screen.blit(mtext, (screen.get_width() - 650, 10))
-            htext = statsfont.render(f"Zadowolenie: {ghappiness.value}%",True, "black")
+            htext = statsfont.render(f"Zadowolenie: {int(ghappiness.value)}%",True, "black")
             screen.blit(htext, (screen.get_width() - 650, 50))
             itext = statsfont.render(f"Przychody {int(geconomy.income)}zł",True, "black")
             screen.blit(itext, (screen.get_width() - 350, 10))
@@ -563,6 +593,6 @@ async def main():
             geconomy.update()
             money += int(geconomy.balance)
         pygame.draw.circle(screen, color, player_pos, 7)
-        pygame.display.flip()
+        pygame.display.flip() 
         await asyncio.sleep(0)
 asyncio.run(main())
