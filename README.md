@@ -2,4 +2,4 @@
 
 todo list:
 water,electricty,sewage demand / usage
-nerf factories,offices and shops
+#nerf factories,offices and shops
